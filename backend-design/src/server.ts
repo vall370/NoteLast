@@ -16,12 +16,18 @@ import { requestLogger } from './middleware/requestLogger';
 
 // Route imports
 import authRoutes from './routes/auth';
-import userRoutes from './routes/users';
-import noteRoutes from './routes/notes';
-import notebookRoutes from './routes/notebooks';
-import tagRoutes from './routes/tags';
-import attachmentRoutes from './routes/attachments';
-import searchRoutes from './routes/search';
+// TODO: Create user routes
+// import userRoutes from './routes/users';
+// TODO: Create note routes
+// import noteRoutes from './routes/notes';
+// TODO: Create notebook routes
+// import notebookRoutes from './routes/notebooks';
+// TODO: Create tag routes
+// import tagRoutes from './routes/tags';
+// TODO: Create attachment routes
+// import attachmentRoutes from './routes/attachments';
+// TODO: Create search routes
+// import searchRoutes from './routes/search';
 import shareRoutes from './routes/shares';
 import syncRoutes from './routes/sync';
 
@@ -136,12 +142,12 @@ class Application {
 
     // API routes
     this.app.use('/api/v1/auth', authRoutes);
-    this.app.use('/api/v1/users', userRoutes);
-    this.app.use('/api/v1/notes', noteRoutes);
-    this.app.use('/api/v1/notebooks', notebookRoutes);
-    this.app.use('/api/v1/tags', tagRoutes);
-    this.app.use('/api/v1/attachments', attachmentRoutes);
-    this.app.use('/api/v1/search', searchRoutes);
+    // this.app.use('/api/v1/users', userRoutes);
+    // this.app.use('/api/v1/notes', noteRoutes);
+    // this.app.use('/api/v1/notebooks', notebookRoutes);
+    // this.app.use('/api/v1/tags', tagRoutes);
+    // this.app.use('/api/v1/attachments', attachmentRoutes);
+    // this.app.use('/api/v1/search', searchRoutes);
     this.app.use('/api/v1/shares', shareRoutes);
     this.app.use('/api/v1/sync', syncRoutes);
 

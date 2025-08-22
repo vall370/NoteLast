@@ -87,73 +87,37 @@ services:
       timeout: 10s
       retries: 3
 
-  # Backend API
+  # Backend API (Database-Backed Social Authentication)
   api:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: node:18-alpine
     container_name: evernote-api
     restart: unless-stopped
+    working_dir: /app
+    command: node database-auth-server.js
     environment:
       NODE_ENV: development
       PORT: 3000
-      
-      # Database
       DATABASE_URL: postgresql://evernote_user:evernote_password@postgres:5432/evernote_clone
-      
-      # Redis
       REDIS_URL: redis://redis:6379
-      
-      # JWT
-      JWT_SECRET: your-super-secret-jwt-key-change-in-production
-      JWT_REFRESH_SECRET: your-super-secret-refresh-key-change-in-production
-      JWT_ACCESS_EXPIRES_IN: 15m
-      JWT_REFRESH_EXPIRES_IN: 30d
-      
-      # File Storage
-      STORAGE_PROVIDER: minio
-      MINIO_ENDPOINT: minio:9000
-      MINIO_ACCESS_KEY: minio_admin
-      MINIO_SECRET_KEY: minio_password
-      MINIO_BUCKET: evernote-attachments
-      MINIO_USE_SSL: false
-      
-      # Email
-      EMAIL_PROVIDER: smtp
-      SMTP_HOST: mailhog
-      SMTP_PORT: 1025
-      SMTP_USER: ""
-      SMTP_PASS: ""
-      EMAIL_FROM: noreply@evernote-clone.com
-      
-      # Search
-      ELASTICSEARCH_URL: http://elasticsearch:9200
-      
-      # Rate Limiting
-      RATE_LIMIT_WINDOW_MS: 900000
-      RATE_LIMIT_MAX_REQUESTS: 100
-      
-      # Security
-      BCRYPT_ROUNDS: 12
+      JWT_SECRET: your-super-secret-jwt-key-change-in-production-database-2024
       CORS_ORIGIN: http://localhost:19006,http://localhost:3001
-      
-      # Monitoring
-      LOG_LEVEL: debug
-      
+      # OAuth Configuration
+      GOOGLE_CLIENT_ID: your-google-client-id
+      GOOGLE_CLIENT_SECRET: your-google-client-secret
+      APPLE_CLIENT_ID: your-apple-client-id
+      APPLE_TEAM_ID: your-apple-team-id
+      APPLE_KEY_ID: your-apple-key-id
     ports:
-      - "3000:3000"
+      - "3002:3000"
     volumes:
-      - ./src:/app/src
-      - ./package.json:/app/package.json
-      - ./tsconfig.json:/app/tsconfig.json
-      - uploads:/app/uploads
+      - ./database-auth-server.js:/app/database-auth-server.js
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/health"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -181,35 +145,35 @@ services:
     depends_on:
       - api
 
-  # Prometheus for monitoring
-  prometheus:
-    image: prom/prometheus:latest
-    container_name: evernote-prometheus
-    restart: unless-stopped
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
-      - prometheus_data:/prometheus
-    command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
-      - '--web.console.libraries=/etc/prometheus/console_libraries'
-      - '--web.console.templates=/etc/prometheus/consoles'
+  # Prometheus for monitoring (disabled - uncomment when monitoring setup is complete)
+  # prometheus:
+  #   image: prom/prometheus:latest
+  #   container_name: evernote-prometheus
+  #   restart: unless-stopped
+  #   ports:
+  #     - "9090:9090"
+  #   volumes:
+  #     - ./prometheus-config.yml:/etc/prometheus/prometheus.yml
+  #     - prometheus_data:/prometheus
+  #   command:
+  #     - '--config.file=/etc/prometheus/prometheus.yml'
+  #     - '--storage.tsdb.path=/prometheus'
+  #     - '--web.console.libraries=/etc/prometheus/console_libraries'
+  #     - '--web.console.templates=/etc/prometheus/consoles'
 
-  # Grafana for metrics visualization
-  grafana:
-    image: grafana/grafana:latest
-    container_name: evernote-grafana
-    restart: unless-stopped
-    environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
-    ports:
-      - "3001:3000"
-    volumes:
-      - grafana_data:/var/lib/grafana
-      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards
-      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources
+  # Grafana for metrics visualization (disabled - uncomment when monitoring setup is complete)
+  # grafana:
+  #   image: grafana/grafana:latest
+  #   container_name: evernote-grafana
+  #   restart: unless-stopped
+  #   environment:
+  #     - GF_SECURITY_ADMIN_PASSWORD=admin
+  #   ports:
+  #     - "3001:3000"
+  #   volumes:
+  #     - grafana_data:/var/lib/grafana
+  #     - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards
+  #     - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources
 
 volumes:
   postgres_data:

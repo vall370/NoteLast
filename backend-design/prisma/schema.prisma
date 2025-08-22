@@ -1,0 +1,586 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// NextAuth.js standard models
+model User {
+  id            String          @id @default(cuid())
+  name          String?
+  email         String          @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+  // Optional for WebAuthn support
+  Authenticator Authenticator[]
+
+  // Additional fields for our app
+  username     String?  @unique
+  firstName    String?
+  lastName     String?
+  password     String?  // For email/password auth
+  
+  // Subscription
+  isSubscribed     Boolean @default(false)
+  subscriptionType String? // 'premium', 'pro', etc.
+  subscriptionId   String?
+  subscriptionExpires DateTime?
+  revenueCatUserId String?
+  
+  // Preferences
+  preferences Json @default("{}")
+  timezone    String @default("UTC")
+  language    String @default("en")
+  
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lastLogin DateTime?
+  
+  // Relations to our app models
+  notebooks    Notebook[]
+  notes        Note[]
+  tasks        Task[]
+  events       Event[]
+  files        File[]
+  forms        Form[]
+  projects     Project[]
+  shortcuts    Shortcut[]
+  tags         Tag[]
+  
+  // Sharing
+  sharedNotebooks NotebookShare[]
+  sharedNotes     NoteShare[]
+  sharedProjects  ProjectShare[]
+  
+  // Activity
+  activities      Activity[]
+
+  @@map("users")
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+  @@map("verification_tokens")
+}
+
+// Optional for WebAuthn support
+model Authenticator {
+  credentialID         String  @unique
+  userId               String
+  providerAccountId    String
+  credentialPublicKey  String
+  counter              Int
+  credentialDeviceType String
+  credentialBackedUp   Boolean
+  transports           String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, credentialID])
+  @@map("authenticators")
+}
+
+model Notebook {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  color       String   @default("#4A90E2")
+  icon        String?
+  
+  // Ownership
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Metadata
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  isDeleted   Boolean  @default(false)
+  deletedAt   DateTime?
+  
+  // Sync
+  lastSyncedAt DateTime?
+  syncVersion  Int      @default(1)
+  
+  // Relations
+  notes       Note[]
+  shares      NotebookShare[]
+  
+  @@map("notebooks")
+}
+
+model Note {
+  id          String   @id @default(cuid())
+  title       String
+  content     String
+  contentType String   @default("markdown") // 'markdown', 'html', 'text'
+  excerpt     String?
+  
+  // Organization
+  notebookId  String?
+  notebook    Notebook? @relation(fields: [notebookId], references: [id], onDelete: SetNull)
+  tags        Tag[]     @relation("NoteTags")
+  
+  // Ownership
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Status
+  isPinned    Boolean   @default(false)
+  isFavorite  Boolean   @default(false)
+  isArchived  Boolean   @default(false)
+  
+  // Metadata
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  isDeleted   Boolean   @default(false)
+  deletedAt   DateTime?
+  
+  // Sync
+  lastSyncedAt DateTime?
+  syncVersion  Int       @default(1)
+  deviceId     String?
+  
+  // Relations
+  attachments NoteAttachment[]
+  shares      NoteShare[]
+  activities  Activity[]
+  
+  @@map("notes")
+}
+
+model NoteAttachment {
+  id       String @id @default(cuid())
+  filename String
+  originalName String
+  mimeType String
+  size     Int
+  url      String
+  
+  // Metadata
+  width    Int?
+  height   Int?
+  duration Float? // for audio/video in seconds
+  
+  // Ownership
+  noteId   String
+  note     Note   @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  userId   String
+  
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("note_attachments")
+}
+
+model Task {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  completed   Boolean  @default(false)
+  priority    String   @default("medium") // 'low', 'medium', 'high'
+  
+  // Dates
+  dueDate     DateTime?
+  completedAt DateTime?
+  
+  // Organization
+  tags        Tag[]     @relation("TaskTags")
+  projectId   String?
+  project     Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  
+  // Ownership
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Metadata
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  isDeleted   Boolean   @default(false)
+  deletedAt   DateTime?
+  
+  // Sync
+  lastSyncedAt DateTime?
+  syncVersion  Int       @default(1)
+  
+  @@map("tasks")
+}
+
+model Event {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  location    String?
+  
+  // Timing
+  startDate   DateTime
+  endDate     DateTime?
+  allDay      Boolean  @default(false)
+  timezone    String   @default("UTC")
+  
+  // Appearance
+  color       String   @default("#4A90E2")
+  
+  // Recurrence
+  isRecurring Boolean  @default(false)
+  recurrenceRule String? // RFC 5545 RRULE
+  
+  // Organization
+  tags        Tag[]    @relation("EventTags")
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  
+  // Ownership
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Metadata
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  isDeleted   Boolean   @default(false)
+  deletedAt   DateTime?
+  
+  // Sync
+  lastSyncedAt DateTime?
+  syncVersion  Int       @default(1)
+  
+  @@map("events")
+}
+
+model File {
+  id           String   @id @default(cuid())
+  name         String
+  originalName String
+  mimeType     String
+  size         Int
+  url          String
+  path         String
+  
+  // Organization
+  category     String?  // 'document', 'image', 'audio', 'video', 'other'
+  tags         Tag[]    @relation("FileTags")
+  projectId    String?
+  project      Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  
+  // Metadata
+  metadata     Json     @default("{}")
+  
+  // Ownership
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Timestamps
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  isDeleted    Boolean   @default(false)
+  deletedAt    DateTime?
+  
+  // Sync
+  lastSyncedAt DateTime?
+  syncVersion  Int       @default(1)
+  
+  @@map("files")
+}
+
+model Form {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  fields      Json     // Form field definitions
+  settings    Json     @default("{}")
+  
+  // Status
+  isActive    Boolean  @default(true)
+  isPublic    Boolean  @default(false)
+  
+  // Organization
+  tags        Tag[]    @relation("FormTags")
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  
+  // Ownership
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Metadata
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  isDeleted   Boolean   @default(false)
+  deletedAt   DateTime?
+  
+  // Sync
+  lastSyncedAt DateTime?
+  syncVersion  Int       @default(1)
+  
+  // Relations
+  responses   FormResponse[]
+  
+  @@map("forms")
+}
+
+model FormResponse {
+  id        String   @id @default(cuid())
+  formId    String
+  form      Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  data      Json     // Response data
+  
+  // Submitter info
+  submitterEmail String?
+  submitterName  String?
+  submitterIp    String?
+  
+  // Timestamps
+  createdAt DateTime @default(now())
+  
+  @@map("form_responses")
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  color       String   @default("#4A90E2")
+  icon        String?
+  
+  // Status
+  status      String   @default("active") // 'active', 'archived', 'completed'
+  
+  // Ownership
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Metadata
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  isDeleted   Boolean   @default(false)
+  deletedAt   DateTime?
+  
+  // Sync
+  lastSyncedAt DateTime?
+  syncVersion  Int       @default(1)
+  
+  // Relations
+  tasks       Task[]
+  events      Event[]
+  files       File[]
+  forms       Form[]
+  shares      ProjectShare[]
+  
+  @@map("projects")
+}
+
+model Shortcut {
+  id          String   @id @default(cuid())
+  name        String
+  icon        String
+  targetType  String   // 'note', 'notebook', 'task', 'event', 'file', 'form', 'project', 'url'
+  targetId    String?  // ID of the target entity (null for URLs)
+  url         String?  // For URL shortcuts
+  order       Int      @default(0)
+  
+  // Ownership
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Sync
+  lastSyncedAt DateTime?
+  syncVersion  Int      @default(1)
+  
+  @@map("shortcuts")
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  name      String
+  color     String   @default("#8E8E93")
+  
+  // Ownership
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  notes     Note[]   @relation("NoteTags")
+  tasks     Task[]   @relation("TaskTags")
+  events    Event[]  @relation("EventTags")
+  files     File[]   @relation("FileTags")
+  forms     Form[]   @relation("FormTags")
+  
+  @@unique([userId, name])
+  @@map("tags")
+}
+
+// Sharing models
+model NotebookShare {
+  id         String   @id @default(cuid())
+  notebookId String
+  notebook   Notebook @relation(fields: [notebookId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission String   // 'read', 'write', 'admin'
+  createdAt  DateTime @default(now())
+  
+  @@unique([notebookId, userId])
+  @@map("notebook_shares")
+}
+
+model NoteShare {
+  id         String   @id @default(cuid())
+  noteId     String
+  note       Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission String   // 'read', 'write'
+  createdAt  DateTime @default(now())
+  
+  @@unique([noteId, userId])
+  @@map("note_shares")
+}
+
+model ProjectShare {
+  id         String  @id @default(cuid())
+  projectId  String
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission String  // 'read', 'write', 'admin'
+  createdAt  DateTime @default(now())
+  
+  @@unique([projectId, userId])
+  @@map("project_shares")
+}
+
+// Activity tracking
+model Activity {
+  id         String   @id @default(cuid())
+  type       String   // 'created', 'updated', 'deleted', 'shared', etc.
+  entityType String   // 'note', 'notebook', 'task', etc.
+  entityId   String
+  data       Json?    // Additional activity data
+  
+  // User
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // For shared entities
+  noteId     String?
+  note       Note?    @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  
+  // Timestamp
+  createdAt  DateTime @default(now())
+  
+  @@map("activities")
+}
+
+// Sync conflict resolution
+model SyncConflict {
+  id          String   @id @default(cuid())
+  entityType  String   // 'note', 'task', etc.
+  entityId    String
+  userId      String
+  
+  // Conflict data
+  localData   Json     // Local version
+  remoteData  Json     // Remote version
+  conflictFields String[] // Fields that conflict
+  
+  // Resolution
+  isResolved  Boolean  @default(false)
+  resolvedAt  DateTime?
+  resolution  Json?    // How it was resolved
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  
+  @@map("sync_conflicts")
+}
+
+// Search index for full-text search
+model SearchIndex {
+  id         String   @id @default(cuid())
+  entityType String   // 'note', 'task', etc.
+  entityId   String
+  userId     String
+  title      String
+  content    String
+  tags       String[] // Searchable tag names
+  
+  // Timestamps
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  
+  @@unique([entityType, entityId])
+  @@map("search_index")
+}
+
+model TranscriptionJob {
+  id           String    @id @default(cuid())
+  userId       String
+  noteId       String?
+  audioFileUrl String
+  status       String    // 'queued', 'processing', 'completed', 'failed'
+  provider     String
+  language     String
+  options      Json
+  result       Json?
+  error        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  completedAt  DateTime?
+
+  @@map("transcription_jobs")
+}

@@ -8,7 +8,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useRouter, usePathname } from 'expo-router';
 import { useSelector, useDispatch } from 'react-redux';
 import { RootState, AppDispatch } from '../store';
 import { loadShortcuts } from '../store/shortcutsSlice';
@@ -20,8 +20,8 @@ interface SidebarNavigationProps {
 
 const SidebarNavigation: React.FC<SidebarNavigationProps> = ({ onNavigate }) => {
   const dispatch = useDispatch<AppDispatch>();
-  const navigation = useNavigation();
-  const route = useRoute();
+  const router = useRouter();
+  const pathname = usePathname();
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['main', 'organize']));
   
   // Get counts from Redux store
@@ -62,7 +62,7 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({ onNavigate }) => 
           name: 'Notes',
           icon: 'document-text',
           type: 'item',
-          route: 'MainTabs',
+          route: '/notes',
           count: notes.filter(n => !n.isDeleted).length,
         },
         {
@@ -70,7 +70,7 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({ onNavigate }) => 
           name: 'Tasks',
           icon: 'checkbox',
           type: 'item',
-          route: 'MainTabs',
+          route: '/tasks',
           count: tasks.filter(t => !t.isDeleted && !t.completed).length,
         },
         {
@@ -78,7 +78,7 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({ onNavigate }) => 
           name: 'Events',
           icon: 'calendar',
           type: 'item',
-          route: 'Calendar',
+          route: '/events',
           count: events.filter(e => !e.isDeleted && new Date(e.startDate) >= new Date()).length,
         },
         {
@@ -86,7 +86,7 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({ onNavigate }) => 
           name: 'Files',
           icon: 'folder',
           type: 'item',
-          route: 'MainTabs',
+          route: '/files',
           count: files.filter(f => !f.isDeleted).length,
         },
         {
@@ -94,7 +94,7 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({ onNavigate }) => 
           name: 'Forms',
           icon: 'list',
           type: 'item',
-          route: 'MainTabs',
+          route: '/forms',
         },
       ],
     },
@@ -109,7 +109,7 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({ onNavigate }) => 
           name: 'Notebooks',
           icon: 'library',
           type: 'item',
-          route: 'MainTabs',
+          route: '/notebooks',
           count: notebooks.filter(n => !n.isDeleted).length,
         },
         {
@@ -117,21 +117,21 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({ onNavigate }) => 
           name: 'Tags',
           icon: 'pricetag',
           type: 'item',
-          route: 'MainTabs',
+          route: '/tags',
         },
         {
           id: 'favorites',
           name: 'Favorites',
           icon: 'heart',
           type: 'item',
-          route: 'MainTabs',
+          route: '/favorites',
         },
         {
           id: 'projects',
           name: 'Project Zones',
           icon: 'briefcase',
           type: 'item',
-          route: 'MainTabs',
+          route: '/projects',
         },
       ],
     },
@@ -146,14 +146,14 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({ onNavigate }) => 
           name: 'Shared with me',
           icon: 'people',
           type: 'item',
-          route: 'SharedWithMe',
+          route: '/shared-with-me',
         },
         {
           id: 'public',
           name: 'Public gallery',
           icon: 'globe',
           type: 'item',
-          route: 'MainTabs',
+          route: '/public-gallery',
         },
       ],
     },
@@ -168,14 +168,14 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({ onNavigate }) => 
           name: 'Trash',
           icon: 'trash',
           type: 'item',
-          route: 'MainTabs',
+          route: '/trash',
         },
         {
           id: 'settings',
           name: 'Settings',
           icon: 'settings',
           type: 'item',
-          route: 'Settings',
+          route: '/settings',
         },
       ],
     },
@@ -184,17 +184,17 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({ onNavigate }) => 
   function getRouteForShortcut(shortcut: Shortcut): any {
     switch (shortcut.type) {
       case 'note':
-        return 'NoteEditor';
+        return `/notes/${shortcut.targetId}/edit`;
       case 'notebook':
-        return 'MainTabs';
+        return '/notebooks';
       case 'task':
-        return 'TaskEditor';
+        return `/tasks/${shortcut.targetId}/edit`;
       case 'event':
-        return 'EventEditor';
+        return `/events/${shortcut.targetId}/edit`;
       case 'tag':
-        return 'TagViewer';
+        return '/tags';
       default:
-        return 'MainTabs';
+        return '/';
     }
   }
 
@@ -228,13 +228,13 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({ onNavigate }) => 
       // For web sidebar navigation, use internal routing
       onNavigate(item.id, item.params);
     } else if (item.route) {
-      // For mobile navigation, use React Navigation
-      navigation.navigate(item.route as never, item.params as never);
+      // For Expo Router navigation
+      router.push(item.route as any);
     }
   };
 
-  const isCurrentRoute = (routeName?: string) => {
-    return route.name === routeName;
+  const isCurrentRoute = (routePath?: string) => {
+    return pathname === routePath;
   };
 
   const renderNavigationItem = (item: NavigationItem, depth = 0) => {
@@ -307,7 +307,7 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({ onNavigate }) => 
         <Text style={styles.headerTitle}>EvernoteClone</Text>
         <TouchableOpacity 
           style={styles.addButton}
-          onPress={() => navigation.navigate('NoteEditor' as never, {} as never)}
+          onPress={() => router.push('/notes/new')}
         >
           <Ionicons name="add" size={20} color="white" />
         </TouchableOpacity>
